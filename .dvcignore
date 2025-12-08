@@ -1,0 +1,54 @@
+# Add patterns of files dvc should ignore, which could improve
+# the performance. Learn more at
+# https://dvc.org/doc/user-guide/dvcignore
+
+# Cache and temporary files
+.dvcignore
+.dvc/cache/
+.dvc/tmp/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+.env
+.venv/
+venv/
+.coverage
+.pytest_cache/
+*.egg-info/
+
+# MLflow tracking files (we want to track mlruns but not internal cache)
+mlruns/.trash/
+mlruns/*/meta.yaml.lock
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Model artifacts (large files that should be tracked by DVC)
+*.bin
+*.safetensors
+pytorch_model.bin
+
+# Logs
+logs/*.log
+
+# Temporary training outputs
+artifacts/transformer_results/runs*/
+artifacts/transformer_logs/runs*/

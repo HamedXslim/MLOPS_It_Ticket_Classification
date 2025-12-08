@@ -1,0 +1,81 @@
+# Agent service that routes to appropriate model
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir fastapi uvicorn requests pandas pyyaml prometheus-client
+
+# Copy application code
+COPY src/agent/ ./src/agent/
+COPY configs/ ./configs/
+
+# Create agent service
+RUN echo '#!/usr/bin/env python3\n\
+from fastapi import FastAPI, HTTPException\n\
+from pydantic import BaseModel\n\
+import requests\n\
+import time\n\
+from typing import List, Dict, Any\n\
+from prometheus_client import Counter, Histogram, make_asgi_app\n\
+\n\
+app = FastAPI(title="CallCenterAI Agent", version="1.0.0")\n\
+\n\
+# Prometheus metrics\n\
+REQUEST_COUNT = Counter("agent_requests_total", "Total requests", ["model", "status"])\n\
+REQUEST_LATENCY = Histogram("agent_request_latency_seconds", "Request latency", ["model"])\n\
+\n\
+class TicketInput(BaseModel):\n\
+    text: str\n\
+    model: str = "tfidf"  # "tfidf" or "transformer"\n\
+\n\
+@app.get("/health")\n\
+async def health():\n\
+    return {"status": "healthy", "service": "agent"}\n\
+\n\
+@app.post("/predict")\n\
+async def predict(ticket: TicketInput):\n\
+    start_time = time.time()\n\
+    \n\
+    # Route to appropriate service\n\
+    if ticket.model == "tfidf":\n\
+        service_url = "http://tfidf-service:8001/predict"\n\
+    elif ticket.model == "transformer":\n\
+        service_url = "http://transformer-service:8002/predict"\n\
+    else:\n\
+        raise HTTPException(status_code=400, detail=f"Unknown model: {ticket.model}")\n\
+    \n\
+    try:\n\
+        response = requests.post(service_url, json={"text": ticket.text}, timeout=30)\n\
+        response.raise_for_status()\n\
+        result = response.json()\n\
+        \n\
+        latency = time.time() - start_time\n\
+        REQUEST_COUNT.labels(model=ticket.model, status="success").inc()\n\
+        REQUEST_LATENCY.labels(model=ticket.model).observe(latency)\n\
+        \n\
+        return result\n\
+    except Exception as e:\n\
+        REQUEST_COUNT.labels(model=ticket.model, status="error").inc()\n\
+        raise HTTPException(status_code=500, detail=str(e))\n\
+\n\
+# Mount Prometheus metrics\n\
+metrics_app = make_asgi_app()\n\
+app.mount("/metrics", metrics_app)\n\
+\n\
+if __name__ == "__main__":\n\
+    import uvicorn\n\
+    uvicorn.run(app, host="0.0.0.0", port=8003)\n\
+' > agent_service.py && chmod +x agent_service.py
+
+EXPOSE 8003
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:8003/health || exit 1
+
+CMD ["python", "agent_service.py"]

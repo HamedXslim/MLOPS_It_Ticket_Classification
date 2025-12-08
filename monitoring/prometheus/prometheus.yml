@@ -1,0 +1,79 @@
+# Prometheus Configuration for CallCenterAI
+global:
+  scrape_interval: 15s  # Scrape metrics every 15 seconds
+  evaluation_interval: 15s  # Evaluate rules every 15 seconds
+  external_labels:
+    cluster: 'callcenterai'
+    environment: 'production'
+
+# Alertmanager configuration (optional)
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+          # - 'alertmanager:9093'
+
+# Load rules once and periodically evaluate them
+rule_files:
+  # - "alerts.yml"
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'prometheus'
+
+  # CallCenterAI Agent service
+  - job_name: 'callcenterai-agent'
+    scrape_interval: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['agent:8003']
+        labels:
+          service: 'agent'
+          component: 'routing'
+
+  # CallCenterAI Main API
+  - job_name: 'callcenterai-api'
+    scrape_interval: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['api:8000']
+        labels:
+          service: 'api'
+          component: 'main'
+          model: 'all'
+
+  # TF-IDF Service
+  - job_name: 'callcenterai-tfidf'
+    scrape_interval: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['tfidf-service:8001']
+        labels:
+          service: 'tfidf'
+          component: 'inference'
+          model: 'tfidf_svm'
+
+  # Transformer Service
+  - job_name: 'callcenterai-transformer'
+    scrape_interval: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['transformer-service:8002']
+        labels:
+          service: 'transformer'
+          component: 'inference'
+          model: 'distilbert'
+
+  # MLflow Tracking Server
+  - job_name: 'mlflow'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['mlflow:5000']
+        labels:
+          service: 'mlflow'
+          component: 'tracking'

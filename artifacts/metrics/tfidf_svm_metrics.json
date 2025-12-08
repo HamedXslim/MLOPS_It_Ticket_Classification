@@ -1,0 +1,10 @@
+{
+  "train_accuracy": 0.945916081827684,
+  "train_f1_weighted": 0.9459900283468047,
+  "train_f1_macro": 0.9539147279208385,
+  "val_accuracy": 0.842809364548495,
+  "val_f1_weighted": 0.8429814175821906,
+  "val_f1_macro": 0.8448912037029106,
+  "cv_f1_weighted_mean": 0.8480416234617886,
+  "cv_f1_weighted_std": 0.0031199780405195966
+}

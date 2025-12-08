@@ -1,0 +1,76 @@
+# DVC Pipeline Configuration for CallCenterAI
+
+stages:
+  
+  # Data preparation stage
+  prepare_data:
+    cmd: python src/training/prepare_data.py
+    deps:
+      - data/all_tickets_processed_improved_v3.csv
+      - src/data/preprocessing.py
+      - configs/config.yaml
+    params:
+      - dataset
+      - preprocessing
+    outs:
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/test.csv
+      - data/processed/label_mapping.json
+    
+  # TF-IDF + SVM training stage
+  train_tfidf_svm:
+    cmd: python src/training/train_tfidf_svm.py
+    deps:
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - src/models/tfidf_svm.py
+      - src/utils/mlflow_utils.py
+      - configs/config.yaml
+    params:
+      - tfidf_svm
+      - mlflow
+    outs:
+      - artifacts/models/tfidf_svm/
+    metrics:
+      - artifacts/metrics/tfidf_svm_metrics.json
+    plots:
+      - artifacts/plots/tfidf_svm_confusion_matrix.png
+      
+  # Transformer training stage  
+  train_transformer:
+    cmd: python src/training/train_transformer.py
+    deps:
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - src/models/transformer.py
+      - src/utils/mlflow_utils.py
+      - configs/config.yaml
+    params:
+      - transformer
+      - mlflow
+    outs:
+      - artifacts/models/transformer/
+    metrics:
+      - artifacts/metrics/transformer_metrics.json
+    plots:
+      - artifacts/plots/transformer_confusion_matrix.png
+      
+  # Model evaluation stage
+  evaluate_models:
+    cmd: python src/training/evaluate_models.py
+    deps:
+      - data/processed/test.csv
+      - artifacts/models/tfidf_svm/
+      - artifacts/models/transformer/
+      - src/models/tfidf_svm.py
+      - src/models/transformer.py
+      - configs/config.yaml
+    outs:
+      - artifacts/evaluation/comparison_report.json
+      - artifacts/evaluation/best_model.json
+    metrics:
+      - artifacts/metrics/evaluation_metrics.json
+    plots:
+      - artifacts/plots/model_comparison.png
+      - artifacts/plots/test_confusion_matrices.png

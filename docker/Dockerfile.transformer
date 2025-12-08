@@ -1,0 +1,44 @@
+# Base image with PyTorch support
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements.txt .
+
+# Install PyTorch and transformers
+RUN pip install --no-cache-dir torch transformers scikit-learn pandas numpy \
+    joblib fastapi uvicorn pyyaml mlflow accelerate
+
+# Copy application code
+COPY src/ ./src/
+COPY configs/ ./configs/
+
+# Create directories for models (will be mounted as volumes)
+RUN mkdir -p artifacts/models/transformer
+
+# Create service script
+RUN echo '#!/usr/bin/env python3\n\
+import sys\n\
+import os\n\
+sys.path.append("/app")\n\
+from api import app\n\
+import uvicorn\n\
+\n\
+if __name__ == "__main__":\n\
+    uvicorn.run(app, host="0.0.0.0", port=8002, workers=1)\n\
+' > run_transformer_service.py && chmod +x run_transformer_service.py
+
+EXPOSE 8002
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8002/health || exit 1
+
+CMD ["python", "run_transformer_service.py"]

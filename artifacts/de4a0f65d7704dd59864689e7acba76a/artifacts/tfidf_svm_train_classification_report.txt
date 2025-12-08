@@ -1,0 +1,17 @@
+Classification Report
+==================================================
+
+                       precision    recall  f1-score   support
+
+               Access     0.9657    0.9595    0.9626      4988
+Administrative rights     0.9588    0.9253    0.9418      1232
+           HR Support     0.9464    0.9360    0.9412      7640
+             Hardware     0.9208    0.9465    0.9335      9531
+     Internal Project     0.9753    0.9602    0.9677      1483
+        Miscellaneous     0.9369    0.9306    0.9337      4942
+             Purchase     0.9899    0.9704    0.9801      1725
+              Storage     0.9751    0.9666    0.9708      1944
+
+             accuracy                         0.9459     33485
+            macro avg     0.9586    0.9494    0.9539     33485
+         weighted avg     0.9462    0.9459    0.9460     33485

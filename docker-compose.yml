@@ -1,0 +1,188 @@
+version: '3.8'
+
+services:
+  # Agent service (routes to appropriate model)
+  agent:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.agent
+    container_name: callcenterai-agent
+    ports:
+      - "8003:8003"
+    networks:
+      - mlops-network
+    depends_on:
+      - tfidf-service
+      - transformer-service
+    environment:
+      - TFIDF_SERVICE_URL=http://tfidf-service:8001
+      - TRANSFORMER_SERVICE_URL=http://transformer-service:8002
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # TF-IDF + SVM service
+  tfidf-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.tfidf
+    container_name: callcenterai-tfidf
+    ports:
+      - "8001:8001"
+    networks:
+      - mlops-network
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./configs:/app/configs
+      - ./data:/app/data
+    environment:
+      - MODEL_TYPE=tfidf_svm
+      - MODEL_PATH=/app/artifacts/models/tfidf_svm/model.pkl
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Transformer service
+  transformer-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.transformer
+    container_name: callcenterai-transformer
+    ports:
+      - "8002:8002"
+    networks:
+      - mlops-network
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./configs:/app/configs
+      - ./data:/app/data
+    environment:
+      - MODEL_TYPE=transformer
+      - MODEL_PATH=/app/artifacts/models/transformer
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Main API service
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: callcenterai-api
+    ports:
+      - "8000:8000"
+    networks:
+      - mlops-network
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./configs:/app/configs
+      - ./data:/app/data
+      - ./logs:/app/logs
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - PROMETHEUS_MULTIPROC_DIR=/tmp
+    restart: unless-stopped
+    depends_on:
+      - mlflow
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # MLflow tracking server
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.9.2
+    container_name: callcenterai-mlflow
+    ports:
+      - "5000:5000"
+    networks:
+      - mlops-network
+    volumes:
+      - ./mlruns:/mlflow/mlruns
+      - ./artifacts:/mlflow/artifacts
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:///mlflow/mlruns.db
+      --default-artifact-root /mlflow/artifacts
+      --host 0.0.0.0
+      --port 5000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # Prometheus monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: callcenterai-prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - mlops-network
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+    depends_on:
+      - agent
+      - api
+
+  # Grafana dashboards
+  grafana:
+    image: grafana/grafana:latest
+    container_name: callcenterai-grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - mlops-network
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://localhost:3000
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+networks:
+  mlops-network:
+    driver: bridge
+    name: callcenterai-network
+
+volumes:
+  prometheus-data:
+    name: callcenterai-prometheus-data
+  grafana-data:
+    name: callcenterai-grafana-data
