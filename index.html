@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Ticket Classification - CallCenterAI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-right: 5px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .input-section {
+            margin-bottom: 30px;
+        }
+
+        .input-section label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .model-selector {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+        }
+
+        .model-selector h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .model-options {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .model-option {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .model-option input[type="radio"] {
+            display: none;
+        }
+
+        .model-option label {
+            display: block;
+            padding: 15px;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .model-option input[type="radio"]:checked + label {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .model-option label:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+        }
+
+        .model-title {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+
+        .model-desc {
+            font-size: 0.85em;
+            opacity: 0.8;
+        }
+
+        .input-section textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 120px;
+            transition: border-color 0.3s;
+        }
+
+        .input-section textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .examples {
+            margin-top: 10px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .examples h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+
+        .example-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .example-btn {
+            padding: 6px 12px;
+            background: white;
+            border: 1px solid #667eea;
+            color: #667eea;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.85em;
+            transition: all 0.3s;
+        }
+
+        .example-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px 30px;
+            font-size: 1.1em;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .predict-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .predict-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .predict-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .clear-btn {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+
+        .clear-btn:hover {
+            background: #f8f9fa;
+        }
+
+        .result-section {
+            display: none;
+            animation: slideIn 0.5s;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .result-card h3 {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+        }
+
+        .prediction-main {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .confidence-bar {
+            background: rgba(255, 255, 255, 0.3);
+            height: 30px;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .confidence-fill {
+            background: white;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #667eea;
+            font-weight: bold;
+            transition: width 1s ease-out;
+        }
+
+        .alternatives {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+        }
+
+        .alternatives h4 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .alternative-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .alternative-category {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .alternative-confidence {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c33;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .footer {
+            text-align: center;
+            color: #999;
+            margin-top: 30px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎫 IT Ticket Classifier</h1>
+            <p><span class="status-indicator"></span> AI-Powered Ticket Classification</p>
+        </div>
+
+        <div class="model-selector">
+            <h3>🤖 Select AI Model:</h3>
+            <div class="model-options">
+                <div class="model-option">
+                    <input type="radio" id="tfidf" name="model" value="tfidf" checked>
+                    <label for="tfidf">
+                        <div class="model-title">⚡ TF-IDF + SVM</div>
+                        <div class="model-desc">Fast & Accurate (48ms)</div>
+                    </label>
+                </div>
+                <div class="model-option">
+                    <input type="radio" id="transformer" name="model" value="transformer">
+                    <label for="transformer">
+                        <div class="model-title">🧠 Transformer</div>
+                        <div class="model-desc">Deep Learning (146ms)</div>
+                    </label>
+                </div>
+                <div class="model-option">
+                    <input type="radio" id="agent" name="model" value="agent">
+                    <label for="agent">
+                        <div class="model-title">🤝 Agent Service</div>
+                        <div class="model-desc">Multi-Model Routing</div>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-section">
+            <label for="ticketText">Enter Your IT Support Ticket:</label>
+            <textarea 
+                id="ticketText" 
+                placeholder="Describe your IT issue here... (e.g., 'My computer won't start' or 'Need access to shared drive')"
+            ></textarea>
+            
+            <div class="examples">
+                <h4>📝 Quick Examples - Click to Try:</h4>
+                <div class="example-buttons">
+                    <button class="example-btn" onclick="setExample('My laptop screen is black and won\'t turn on')">Hardware Issue</button>
+                    <button class="example-btn" onclick="setExample('I need access to the shared network drive')">Storage Access</button>
+                    <button class="example-btn" onclick="setExample('Can you help with my payroll questions?')">HR Support</button>
+                    <button class="example-btn" onclick="setExample('Request admin rights to install software')">Admin Rights</button>
+                    <button class="example-btn" onclick="setExample('My printer is not working')">Printer Problem</button>
+                    <button class="example-btn" onclick="setExample('Need to submit vacation request')">Vacation Request</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button class="predict-btn" onclick="classifyTicket()">
+                🚀 Classify Ticket
+            </button>
+            <button class="clear-btn" onclick="clearForm()">
+                🗑️ Clear
+            </button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Analyzing your ticket with AI...</p>
+        </div>
+
+        <div id="errorMessage"></div>
+
+        <div class="result-section" id="resultSection">
+            <div class="result-card">
+                <h3>🎯 Classification Result:</h3>
+                <div class="prediction-main" id="predictionCategory"></div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="confidenceBar" style="width: 0%">
+                        <span id="confidenceText">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="alternatives" id="alternativesSection">
+                <h4>📊 Alternative Classifications:</h4>
+                <div id="alternativesList"></div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Multi-Model AI System | TF-IDF + SVM • Transformer • Agent Service | MLOps Project</p>
+        </div>
+    </div>
+
+    <script>
+        const API_ENDPOINTS = {
+            tfidf: 'http://localhost:8000/predict',
+            transformer: 'http://localhost:8002/predict',
+            agent: 'http://localhost:8003/predict'
+        };
+
+        function setExample(text) {
+            document.getElementById('ticketText').value = text;
+        }
+
+        function clearForm() {
+            document.getElementById('ticketText').value = '';
+            document.getElementById('resultSection').style.display = 'none';
+            document.getElementById('errorMessage').innerHTML = '';
+        }
+
+        async function classifyTicket() {
+            const ticketText = document.getElementById('ticketText').value.trim();
+            
+            if (!ticketText) {
+                showError('Please enter a ticket description');
+                return;
+            }
+
+            // Get selected model
+            const selectedModel = document.querySelector('input[name="model"]:checked').value;
+            const apiUrl = API_ENDPOINTS[selectedModel];
+
+            // Show loading
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('resultSection').style.display = 'none';
+            document.getElementById('errorMessage').innerHTML = '';
+            document.querySelector('.predict-btn').disabled = true;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: ticketText })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                displayResults(data, selectedModel);
+
+            } catch (error) {
+                const modelNames = {tfidf: 'TF-IDF (port 8000)', transformer: 'Transformer (port 8002)', agent: 'Agent (port 8003)'};
+                showError(`Failed to classify ticket: ${error.message}. Make sure the ${modelNames[selectedModel]} service is running.`);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.querySelector('.predict-btn').disabled = false;
+            }
+        }
+
+        function displayResults(data, model) {
+            // Main prediction
+            const modelEmojis = {tfidf: '⚡', transformer: '🧠', agent: '🤝'};
+            const modelNames = {tfidf: 'TF-IDF + SVM', transformer: 'Transformer', agent: 'Agent Service'};
+            document.getElementById('predictionCategory').textContent = `${modelEmojis[model]} ${data.prediction}`;
+            
+            // Confidence
+            const confidence = Math.round(data.confidence * 100);
+            document.getElementById('confidenceText').textContent = confidence + '%';
+            
+            // Animate confidence bar
+            setTimeout(() => {
+                document.getElementById('confidenceBar').style.width = confidence + '%';
+            }, 100);
+
+            // Alternative predictions
+            if (data.top_predictions && data.top_predictions.length > 1) {
+                const alternativesList = document.getElementById('alternativesList');
+                alternativesList.innerHTML = '';
+                
+                // Skip first one (it's the main prediction)
+                data.top_predictions.slice(1, 4).forEach(pred => {
+                    const item = document.createElement('div');
+                    item.className = 'alternative-item';
+                    item.innerHTML = `
+                        <span class="alternative-category">${pred.category}</span>
+                        <span class="alternative-confidence">${Math.round(pred.confidence * 100)}%</span>
+                    `;
+                    alternativesList.appendChild(item);
+                });
+
+                document.getElementById('alternativesSection').style.display = 'block';
+            } else {
+                document.getElementById('alternativesSection').style.display = 'none';
+            }
+
+            document.getElementById('resultSection').style.display = 'block';
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.innerHTML = `<div class="error-message">❌ ${message}</div>`;
+        }
+
+        // Allow Enter key to submit (with Ctrl)
+        document.getElementById('ticketText').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                classifyTicket();
+            }
+        });
+    </script>
+</body>
+</html>

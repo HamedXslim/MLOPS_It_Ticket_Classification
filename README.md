@@ -88,8 +88,8 @@ CallCenterAI is a production-ready machine learning system that automatically cl
 
 ```powershell
 # Clone repository
-git clone <repo-url>
-cd Mlops
+git clone https://github.com/HamedXslim/MLOPS_It_Ticket_Classification.git
+cd MLOPS_It_Ticket_Classification
 
 # Deploy everything
 .\deploy.ps1

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CallCenterAI - Metrics Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            background: #10b981;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .metric-card {
+            background: #16213e;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .metric-title {
+            font-size: 0.9em;
+            color: #aaa;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .metric-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .metric-subtitle {
+            font-size: 0.85em;
+            color: #888;
+        }
+
+        .chart-container {
+            background: #16213e;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+
+        .chart-title {
+            font-size: 1.3em;
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .predictions-list {
+            list-style: none;
+        }
+
+        .prediction-item {
+            padding: 15px;
+            background: #1a1a2e;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .prediction-category {
+            font-weight: bold;
+            color: #eee;
+        }
+
+        .prediction-count {
+            font-size: 1.5em;
+            color: #667eea;
+        }
+
+        .refresh-button {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s;
+        }
+
+        .refresh-button:hover {
+            transform: scale(1.05);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #888;
+        }
+
+        .error-message {
+            background: #c33;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .timestamp {
+            text-align: center;
+            color: #888;
+            margin-top: 20px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 CallCenterAI Metrics Dashboard</h1>
+        <div class="status-badge" id="statusBadge">● System Status</div>
+    </div>
+
+    <div id="errorContainer"></div>
+
+    <div class="dashboard" id="dashboard">
+        <div class="metric-card">
+            <div class="metric-title">Total API Requests</div>
+            <div class="metric-value" id="totalRequests">-</div>
+            <div class="metric-subtitle">All endpoints</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-title">Total Predictions</div>
+            <div class="metric-value" id="totalPredictions">-</div>
+            <div class="metric-subtitle">All models</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-title">Model Status</div>
+            <div class="metric-value" id="modelStatus">-</div>
+            <div class="metric-subtitle">TF-IDF + SVM</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-title">Error Count</div>
+            <div class="metric-value" id="errorCount">-</div>
+            <div class="metric-subtitle">API errors</div>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <div class="chart-title">🎯 Predictions by Category</div>
+        <ul class="predictions-list" id="predictionsList">
+            <li class="loading">Loading predictions data...</li>
+        </ul>
+    </div>
+
+    <div class="timestamp" id="timestamp"></div>
+
+    <button class="refresh-button" onclick="refreshMetrics()">🔄 Refresh Metrics</button>
+
+    <script>
+        const SERVICES = [
+            { name: 'TF-IDF', port: 8001, metricsUrl: 'http://localhost:8001/metrics', healthUrl: 'http://localhost:8001/health' },
+            { name: 'Transformer', port: 8002, metricsUrl: 'http://localhost:8002/metrics', healthUrl: 'http://localhost:8002/health' },
+            { name: 'Agent', port: 8003, metricsUrl: 'http://localhost:8003/health', healthUrl: 'http://localhost:8003/health' },
+            { name: 'Main API', port: 8000, metricsUrl: 'http://localhost:8000/metrics', healthUrl: 'http://localhost:8000/health' }
+        ];
+
+        async function fetchMetrics() {
+            const allMetrics = {};
+            
+            for (const service of SERVICES) {
+                try {
+                    const response = await fetch(service.metricsUrl);
+                    if (!response.ok) continue;
+                    const text = await response.text();
+                    const metrics = parsePrometheusMetrics(text);
+                    
+                    // Merge metrics from all services
+                    Object.keys(metrics).forEach(key => {
+                        if (!allMetrics[key]) allMetrics[key] = [];
+                        allMetrics[key].push(...metrics[key].map(m => ({
+                            ...m,
+                            service: service.name
+                        })));
+                    });
+                } catch (error) {
+                    console.log(`Service ${service.name} not available`);
+                }
+            }
+            
+            return allMetrics;
+        }
+
+        async function fetchHealth() {
+            const healthStatus = {};
+            
+            for (const service of SERVICES) {
+                try {
+                    const response = await fetch(service.healthUrl);
+                    if (response.ok) {
+                        healthStatus[service.name] = await response.json();
+                    }
+                } catch (error) {
+                    healthStatus[service.name] = { status: 'offline' };
+                }
+            }
+            
+            return healthStatus;
+        }
+
+        function parsePrometheusMetrics(text) {
+            const metrics = {};
+            const lines = text.split('\n');
+            
+            for (const line of lines) {
+                if (line.startsWith('#') || line.trim() === '') continue;
+                
+                const match = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)\{([^}]*)\}\s+(.+)$/);
+                if (match) {
+                    const [, name, labels, value] = match;
+                    const labelObj = {};
+                    
+                    // Parse labels
+                    const labelPairs = labels.match(/(\w+)="([^"]*)"/g);
+                    if (labelPairs) {
+                        labelPairs.forEach(pair => {
+                            const [key, val] = pair.split('=');
+                            labelObj[key] = val.replace(/"/g, '');
+                        });
+                    }
+                    
+                    if (!metrics[name]) metrics[name] = [];
+                    metrics[name].push({ labels: labelObj, value: parseFloat(value) });
+                } else {
+                    // Simple metric without labels
+                    const simpleMatch = line.match(/^([a-zA-Z_:][a-zA-Z0-9_:]*)\s+(.+)$/);
+                    if (simpleMatch) {
+                        const [, name, value] = simpleMatch;
+                        if (!metrics[name]) metrics[name] = [];
+                        metrics[name].push({ labels: {}, value: parseFloat(value) });
+                    }
+                }
+            }
+            
+            return metrics;
+        }
+
+        function updateDashboard(metrics, healthStatus) {
+            // Total requests (from all services)
+            let totalRequests = 0;
+            if (metrics.api_requests_total) {
+                totalRequests = metrics.api_requests_total.reduce((sum, m) => sum + m.value, 0);
+            }
+            document.getElementById('totalRequests').textContent = Math.floor(totalRequests);
+
+            // Total predictions (from all services)
+            let totalPredictions = 0;
+            if (metrics.predictions_total) {
+                totalPredictions = metrics.predictions_total.reduce((sum, m) => sum + m.value, 0);
+            }
+            document.getElementById('totalPredictions').textContent = Math.floor(totalPredictions);
+
+            // Model status - check all services
+            const loadedServices = Object.entries(healthStatus).filter(([name, health]) => 
+                health.model_loaded || health.status === 'healthy'
+            );
+            
+            if (loadedServices.length > 0) {
+                document.getElementById('modelStatus').textContent = `✅ ${loadedServices.length}/4 Active`;
+                document.getElementById('modelStatus').style.color = '#10b981';
+            } else {
+                document.getElementById('modelStatus').textContent = '❌ No Services';
+                document.getElementById('modelStatus').style.color = '#c33';
+            }
+
+            // Error count (from all services)
+            let errorCount = 0;
+            if (metrics.api_errors_total) {
+                errorCount = metrics.api_errors_total.reduce((sum, m) => sum + m.value, 0);
+            }
+            document.getElementById('errorCount').textContent = Math.floor(errorCount);
+            document.getElementById('errorCount').style.color = errorCount > 0 ? '#f59e0b' : '#10b981';
+
+            // Predictions by category (from all services)
+            const predictionsList = document.getElementById('predictionsList');
+            predictionsList.innerHTML = '';
+            
+            if (metrics.predictions_total && metrics.predictions_total.length > 0) {
+                const categoryMap = {};
+                metrics.predictions_total.forEach(m => {
+                    const category = m.labels.predicted_class || 'Unknown';
+                    const service = m.service || 'Unknown';
+                    const key = `${category} (${service})`;
+                    categoryMap[key] = (categoryMap[key] || 0) + m.value;
+                });
+
+                Object.entries(categoryMap)
+                    .sort((a, b) => b[1] - a[1])
+                    .forEach(([category, count]) => {
+                        const li = document.createElement('li');
+                        li.className = 'prediction-item';
+                        li.innerHTML = `
+                            <span class="prediction-category">${category}</span>
+                            <span class="prediction-count">${Math.floor(count)}</span>
+                        `;
+                        predictionsList.appendChild(li);
+                    });
+            } else {
+                predictionsList.innerHTML = '<li class="prediction-item">No predictions yet - Make some predictions to see metrics!</li>';
+            }
+
+            // Status badge - check all services
+            const healthyServices = Object.values(healthStatus).filter(h => 
+                h.status === 'healthy' || h.model_loaded
+            );
+            
+            if (healthyServices.length >= 3) {
+                document.getElementById('statusBadge').textContent = `● ${healthyServices.length}/4 Services Online`;
+                document.getElementById('statusBadge').style.background = '#10b981';
+            } else if (healthyServices.length > 0) {
+                document.getElementById('statusBadge').textContent = `● ${healthyServices.length}/4 Services Online`;
+                document.getElementById('statusBadge').style.background = '#f59e0b';
+            } else {
+                document.getElementById('statusBadge').textContent = '● All Services Offline';
+                document.getElementById('statusBadge').style.background = '#c33';
+            }
+
+            // Timestamp
+            document.getElementById('timestamp').textContent = 
+                `Last updated: ${new Date().toLocaleTimeString()} | Active Services: ${healthyServices.length}/4`;
+        }
+
+        function showError(message) {
+            const container = document.getElementById('errorContainer');
+            container.innerHTML = `<div class="error-message">❌ ${message}<br>Make sure services are running: TF-IDF (8001), Transformer (8002), Agent (8003), Main API (8000)</div>`;
+        }
+
+        function clearError() {
+            document.getElementById('errorContainer').innerHTML = '';
+        }
+
+        async function refreshMetrics() {
+            clearError();
+            try {
+                const [metrics, health] = await Promise.all([
+                    fetchMetrics(),
+                    fetchHealth()
+                ]);
+                updateDashboard(metrics, health);
+            } catch (error) {
+                console.error('Error refreshing metrics:', error);
+            }
+        }
+
+        // Initial load
+        refreshMetrics();
+
+        // Auto-refresh every 10 seconds
+        setInterval(refreshMetrics, 10000);
+    </script>
+</body>
+</html>

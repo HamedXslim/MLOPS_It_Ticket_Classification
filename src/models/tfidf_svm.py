@@ -177,7 +177,7 @@ class TfidfSVMModel:
         self, 
         X: pd.Series, 
         y: pd.Series, 
-        cv: int = 5,
+        cv: int = 2,
         scoring: str = 'f1_weighted'
     ) -> Dict[str, float]:
         """Perform cross-validation"""

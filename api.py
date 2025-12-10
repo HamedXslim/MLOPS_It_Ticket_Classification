@@ -14,6 +14,8 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import uvicorn
 
@@ -103,11 +105,13 @@ class ModelService:
         try:
             with open('data/processed/label_mapping.json', 'r') as f:
                 label_data = json.load(f)
-                # Extract the int_to_label mapping
-                if isinstance(label_data, list) and len(label_data) > 2:
-                    self.label_mapping = label_data[2]  # int_to_label dict
-                else:
+                # Extract the id_to_label mapping
+                if isinstance(label_data, dict) and 'id_to_label' in label_data:
+                    self.label_mapping = label_data['id_to_label']
+                elif isinstance(label_data, dict):
                     self.label_mapping = label_data
+                else:
+                    raise ValueError(f"Unexpected label_data format: {type(label_data)}")
             print("✅ Label mapping loaded")
         except Exception as e:
             print(f"⚠️  Could not load label mapping: {e}")
@@ -200,15 +204,14 @@ class ModelService:
 model_service = ModelService()
 
 # API Endpoints
-@app.get("/", response_model=Dict[str, str])
-async def root():
-    """Root endpoint with basic info"""
-    return {
-        "message": "CallCenterAI Classification API",
-        "version": "2.0.0",
-        "docs": "/docs",
-        "health": "/health"
-    }
+@app.get("/", response_class=HTMLResponse)
+async def serve_homepage():
+    """Serve the web interface"""
+    try:
+        with open("index.html", "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read())
+    except FileNotFoundError:
+        return HTMLResponse(content="<h1>Web interface not found. Please ensure index.html exists.</h1>", status_code=404)
 
 @app.get("/health", response_model=HealthCheck)
 async def health_check():
@@ -277,7 +280,8 @@ async def predict_batch(tickets: BatchTicketInput):
 async def get_classes():
     """Get available classification categories"""
     if model_service.label_mapping:
-        classes = list(set(model_service.label_mapping.values()))
+        # Get unique class names from the mapping values
+        classes = sorted(set(str(v) for v in model_service.label_mapping.values()))
         return {
             "classes": classes,
             "total_classes": len(classes),
