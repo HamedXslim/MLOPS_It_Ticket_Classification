@@ -61,6 +61,9 @@ artifacts/models/**/*.pkl
 artifacts/models/**/*.bin
 artifacts/models/**/*.pth
 artifacts/models/**/pytorch_model.bin
+artifacts/transformer_results/**/optimizer.pt
+artifacts/transformer_results/**/pytorch_model.bin
+artifacts/transformer_results/checkpoint-*/
 
 # MLflow
 mlruns/
